@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}People{% endblock %}
+{% block content %}
+<div class="page-header mb-4">
+  <h1>People</h1>
+  <div class="text-secondary-ink small">Create manager accounts and review every account in the organisation. Managers add workforce members to their own projects.</div>
+</div>
+{% include "partials/manager_section.html" %}
+<div class="mt-4">{% include "partials/user_roster.html" %}</div>
+{% endblock %}

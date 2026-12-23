@@ -1,0 +1,90 @@
+{% from "partials/_macros.html" import field_error, invalid %}
+{% set palette = ["#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647", "#257de0"] %}
+{% set used = rows | map(attribute="category.color") | list %}
+{% set suggested = (palette | reject("in", used) | list + palette)[0] %}
+<div id="category-panel">
+  <div class="nb-card p-3 p-lg-4 mb-4">
+    <h2 class="h6 fw-semibold mb-3">Add a skill category</h2>
+    <form class="row g-2 align-items-start" hx-post="/settings/categories" hx-target="#category-panel" hx-swap="outerHTML" novalidate>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold" for="cat-name">Name</label>
+        <input class="form-control {{ invalid(errors, 'name') }}" id="cat-name" name="name" maxlength="60" value="{{ form.name or '' }}" placeholder="e.g. Data Engineering" required>
+        {{ field_error(errors, "name") }}
+      </div>
+      <div class="col-md">
+        <label class="form-label small fw-semibold" for="cat-desc">Description</label>
+        <input class="form-control {{ invalid(errors, 'description') }}" id="cat-desc" name="description" maxlength="255" value="{{ form.description or '' }}" placeholder="What work belongs here">
+        {{ field_error(errors, "description") }}
+      </div>
+      <div class="col-auto">
+        <label class="form-label small fw-semibold" for="cat-color">Colour</label>
+        <input type="color" class="form-control form-control-color {{ invalid(errors, 'color') }}" id="cat-color" name="color" value="{{ form.color or suggested }}">
+        {{ field_error(errors, "color") }}
+      </div>
+      <div class="col-auto">
+        <label class="form-label small d-block">&nbsp;</label>
+        <button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg me-1"></i>Add</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="nb-card">
+    <div class="table-responsive">
+      <table class="table align-middle mb-0 table-numeric">
+        <thead><tr><th>Category</th><th>Description</th><th class="num">Tasks</th><th class="num">Members</th><th class="num" title="Project ratings kept on accounts">Ratings</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+          {% set c = row.category %}
+          {% if editing_id == c.id %}
+          {% set ef = edit_form if edit_form else {"name": c.name, "description": c.description, "color": c.color} %}
+          <tr class="table-active">
+            <td colspan="7">
+              <form class="row g-2 align-items-start" hx-post="/settings/categories/{{ c.id }}" hx-target="#category-panel" hx-swap="outerHTML" novalidate>
+                <div class="col-md-3">
+                  <input class="form-control form-control-sm {{ invalid(edit_errors, 'name') }}" name="name" value="{{ ef.name }}" maxlength="60" aria-label="Name" required>
+                  {{ field_error(edit_errors, "name") }}
+                </div>
+                <div class="col-md">
+                  <input class="form-control form-control-sm {{ invalid(edit_errors, 'description') }}" name="description" value="{{ ef.description }}" maxlength="255" aria-label="Description">
+                  {{ field_error(edit_errors, "description") }}
+                </div>
+                <div class="col-auto">
+                  <input type="color" class="form-control form-control-sm form-control-color {{ invalid(edit_errors, 'color') }}" name="color" value="{{ ef.color }}" aria-label="Colour">
+                  {{ field_error(edit_errors, "color") }}
+                </div>
+                <div class="col-auto d-flex gap-1">
+                  <button class="btn btn-sm btn-primary" type="submit">Save</button>
+                  <button class="btn btn-sm btn-outline-secondary" type="button" hx-get="/settings/categories" hx-target="#category-panel" hx-swap="outerHTML">Cancel</button>
+                </div>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr class="{% if not c.is_active %}text-secondary-ink{% endif %}">
+            <td><span class="cat-tag" style="--cat-color: {{ c.color }}"><span class="cat-dot"></span>{{ c.name }}</span></td>
+            <td class="small">{{ c.description or "—" }}</td>
+            <td class="num">{{ row.task_count }}</td>
+            <td class="num">{{ row.member_count }}</td>
+            <td class="num">{{ row.history_count }}</td>
+            <td>{% if c.is_active %}<span class="badge text-bg-success-subtle"><i class="bi bi-check-circle me-1"></i>Active</span>{% else %}<span class="badge badge-muted"><i class="bi bi-pause-circle me-1"></i>Inactive</span>{% endif %}</td>
+            <td class="text-end text-nowrap">
+              <button class="btn btn-sm btn-link px-1" hx-get="/settings/categories/{{ c.id }}/edit" hx-target="#category-panel" hx-swap="outerHTML" title="Edit" aria-label="Edit {{ c.name }}"><i class="bi bi-pencil"></i></button>
+              <button class="btn btn-sm btn-link px-1" hx-post="/settings/categories/{{ c.id }}/toggle" hx-target="#category-panel" hx-swap="outerHTML"
+                      title="{{ 'Deactivate' if c.is_active else 'Reactivate' }}" aria-label="{{ 'Deactivate' if c.is_active else 'Reactivate' }} {{ c.name }}">
+                <i class="bi {{ 'bi-pause-circle' if c.is_active else 'bi-play-circle' }}"></i>
+              </button>
+              <button class="btn btn-sm btn-link text-danger px-1" hx-delete="/settings/categories/{{ c.id }}" hx-target="#category-panel" hx-swap="outerHTML"
+                      hx-confirm="Delete the “{{ c.name }}” category?" aria-label="Delete {{ c.name }}"
+                      {% if row.in_use %}disabled title="In use: deactivate instead"{% else %}title="Delete"{% endif %}><i class="bi bi-trash"></i></button>
+            </td>
+          </tr>
+          {% endif %}
+        {% else %}
+          <tr><td colspan="7" class="text-secondary-ink small p-4">No categories yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p class="small text-secondary-ink mt-3"><i class="bi bi-info-circle me-1"></i>Only active categories are offered to the AI when it splits a BRD, and to managers when they rate team members. Categories in use by tasks, members or account rating history can be deactivated but not deleted.</p>
+</div>

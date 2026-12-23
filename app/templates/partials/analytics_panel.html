@@ -1,0 +1,77 @@
+{# Chart.js analytics. Filled by static/js/app.js from the JSON at data-analytics-url. #}
+<div class="analytics-panel" data-analytics-url="{{ analytics_url }}">
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3">
+      <div class="nb-card stat-tile">
+        <div class="stat-label"><i class="bi bi-hourglass-split"></i>Total project hours</div>
+        <div class="stat-value" data-kpi="total_hours">—</div>
+        <div class="stat-sub"><span data-kpi="open_hours">—</span> open · <span data-kpi="done_hours">—</span> done</div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="nb-card stat-tile" data-kpi-tile="overdue">
+        <div class="stat-label"><i class="bi bi-exclamation-octagon"></i>Overdue tasks</div>
+        <div class="stat-value" data-kpi="overdue_count">—</div>
+        <div class="stat-sub"><span data-kpi="due_soon_count">—</span> due within 48 h</div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="nb-card stat-tile">
+        <div class="stat-label"><i class="bi bi-bullseye"></i>Skill-matched assignments</div>
+        <div class="stat-value" data-kpi="match_rate">—</div>
+        <div class="stat-sub"><span data-kpi="matched_count">—</span> of <span data-kpi="assigned_count">—</span> assigned tasks at ≥ required ★</div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="nb-card stat-tile">
+        <div class="stat-label"><i class="bi bi-person-dash"></i>Unassigned tasks</div>
+        <div class="stat-value" data-kpi="unassigned_count">—</div>
+        <div class="stat-sub"><span data-kpi="open_task_count">—</span> open of <span data-kpi="task_count">—</span> total</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-xl-8">
+      <div class="nb-card p-3 h-100">
+        <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
+          <div>
+            <h3 class="h6 fw-semibold mb-0">Workload distribution</h3>
+            <div class="small text-secondary-ink">Assigned estimated hours per team member, stacked by status</div>
+          </div>
+          <div class="ms-auto d-flex align-items-center gap-3 small" aria-hidden="true">
+            {% for s in STATUSES %}<span class="d-inline-flex align-items-center gap-1"><span class="status-dot {{ s.value }}"></span>{{ s.label }}</span>{% endfor %}
+          </div>
+        </div>
+        <div class="chart-box" data-empty-target>
+          <canvas data-chart="workload" role="img" aria-label="Stacked bar chart of assigned hours per team member by status"></canvas>
+        </div>
+        <button class="btn btn-link btn-sm px-0 mt-1" type="button" data-toggle-table aria-expanded="false"><i class="bi bi-table me-1"></i>Show as table</button>
+        <div class="table-responsive d-none" data-table="workload">
+          <table class="table table-sm table-numeric mb-0 mt-2">
+            <thead><tr><th>Member</th><th>Category</th><th class="num">To Do</th><th class="num">In Progress</th><th class="num">Done</th><th class="num">Total</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-4">
+      <div class="nb-card p-3 h-100">
+        <div class="d-flex align-items-start gap-2 mb-2">
+          <div>
+            <h3 class="h6 fw-semibold mb-0">By skill category</h3>
+            <div class="small text-secondary-ink">Share of <span data-category-measure-label>hours</span> across roles</div>
+          </div>
+          <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="Measure">
+            <button type="button" class="btn btn-dark" data-category-measure="hours" aria-pressed="true">Hours</button>
+            <button type="button" class="btn btn-outline-secondary" data-category-measure="task_count" aria-pressed="false">Tasks</button>
+          </div>
+        </div>
+        <div class="chart-box is-doughnut">
+          <canvas data-chart="categories" role="img" aria-label="Doughnut chart of work split by skill category"></canvas>
+        </div>
+        <div class="mt-2" data-legend="categories"></div>
+      </div>
+    </div>
+  </div>
+</div>

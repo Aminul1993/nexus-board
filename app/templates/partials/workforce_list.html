@@ -1,0 +1,157 @@
+{% from "partials/_macros.html" import stars_html, rating_name, avatar, field_error, invalid, member_rating_select, account_average %}
+<div id="workforce-panel">
+  <div class="row g-4">
+    <div class="col-xl-8">
+      <div class="nb-card">
+        <div class="d-flex align-items-center p-3 pb-2">
+          <h3 class="h6 fw-semibold mb-0">Workforce <span class="badge badge-muted ms-1">{{ workforce|length }}</span></h3>
+          <span class="small text-secondary-ink ms-auto">Changes save automatically</span>
+        </div>
+        {% if workforce %}
+        <div class="table-responsive">
+          <table class="table align-middle mb-0 table-numeric">
+            <thead><tr><th>Member</th><th style="min-width:9rem">Skill category</th><th style="min-width:11rem">Star rating</th><th class="num">Open hours</th><th class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+            {% for m in workforce %}
+              <tr id="member-row-{{ m.id }}"
+                  hx-post="/projects/{{ project.id }}/members/{{ m.id }}"
+                  hx-trigger="change"
+                  hx-include="#member-row-{{ m.id }} select"
+                  hx-target="#workforce-panel" hx-swap="outerHTML">
+                <td>
+                  <div class="d-flex align-items-center gap-2">
+                    {{ avatar(m.user) }}
+                    <div class="lh-sm min-w-0">
+                      <div class="fw-semibold text-truncate">{{ m.user.full_name }}{% if not m.user.is_active %} <span class="badge text-bg-secondary">inactive</span>{% endif %}</div>
+                      <div class="small text-secondary-ink text-truncate">{{ m.user.email }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <select class="form-select form-select-sm" name="skill_category_id" aria-label="Skill category for {{ m.user.full_name }}">
+                    {% for c in all_categories %}
+                      {% if c.is_active or c.id == m.skill_category_id %}
+                      <option value="{{ c.id }}" {% if c.id == m.skill_category_id %}selected{% endif %}>{{ c.name }}{% if not c.is_active %} (inactive){% endif %}</option>
+                      {% endif %}
+                    {% endfor %}
+                  </select>
+                </td>
+                <td>
+                  {% set fallback = fallback_avgs.get((m.user_id, m.skill_category_id)) %}
+                  <select class="form-select form-select-sm stars-select" name="skill_rating" aria-label="Star rating for {{ m.user.full_name }}">
+                    {% if fallback %}
+                    <option value="" {% if m.skill_rating is none %}selected{% endif %}>Account avg {{ '%.1f'|format(fallback.average) }}★ ({{ "★" * fallback.suggested_rating }})</option>
+                    {% elif m.skill_rating is none %}
+                    <option value="" selected>Not rated</option>
+                    {% endif %}
+                    {% for n in range(1, 6) %}
+                    <option value="{{ n }}" {% if n == m.skill_rating %}selected{% endif %}>{{ "★" * n }}{{ "☆" * (5 - n) }} {{ rating_name(n) }}</option>
+                    {% endfor %}
+                  </select>
+                  <div class="mt-1">{{ account_average(account_avgs.get((m.user_id, m.skill_category_id))) }}</div>
+                </td>
+                <td class="num">{{ open_hours.get(m.user_id, 0)|hours }}</td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm btn-link text-danger p-1"
+                          hx-delete="/projects/{{ project.id }}/members/{{ m.id }}"
+                          hx-trigger="click"
+                          hx-target="#workforce-panel" hx-swap="outerHTML"
+                          hx-confirm="Remove {{ m.user.full_name }} from {{ project.name }}? Their open tasks here become unassigned."
+                          title="Remove from project" aria-label="Remove {{ m.user.full_name }}">
+                    <i class="bi bi-person-dash"></i>
+                  </button>
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="p-4 pt-2 text-secondary-ink small">No workforce members yet. Add people on the right so the AI can assign tasks to them.</div>
+        {% endif %}
+      </div>
+
+      <div class="nb-card mt-4">
+        <div class="d-flex align-items-center p-3 pb-2">
+          <h3 class="h6 fw-semibold mb-0">Managers <span class="badge badge-muted ms-1">{{ project_managers|length }}</span></h3>
+        </div>
+        <ul class="list-group list-group-flush">
+          {% for m in project_managers %}
+          <li class="list-group-item d-flex align-items-center gap-2">
+            {{ avatar(m.user) }}
+            <div class="lh-sm"><div class="fw-semibold">{{ m.user.full_name }}</div><div class="small text-secondary-ink">{{ m.user.email }}</div></div>
+            {% if access.is_admin %}
+            <button type="button" class="btn btn-sm btn-link text-danger ms-auto"
+                    hx-delete="/projects/{{ project.id }}/managers/{{ m.user_id }}"
+                    hx-target="#workforce-panel" hx-swap="outerHTML"
+                    hx-confirm="Remove {{ m.user.full_name }} as a manager of {{ project.name }}?"
+                    aria-label="Remove manager {{ m.user.full_name }}"><i class="bi bi-x-lg"></i></button>
+            {% endif %}
+          </li>
+          {% else %}
+          <li class="list-group-item small text-secondary-ink">No manager assigned yet.</li>
+          {% endfor %}
+        </ul>
+        {% if access.is_admin %}
+        <div class="p-3 border-top">
+          {% if available_managers %}
+          <form class="d-flex gap-2" hx-post="/projects/{{ project.id }}/managers" hx-target="#workforce-panel" hx-swap="outerHTML">
+            <select name="user_id" class="form-select form-select-sm" aria-label="Manager to assign" required>
+              {% for u in available_managers %}<option value="{{ u.id }}">{{ u.full_name }} ({{ u.email }})</option>{% endfor %}
+            </select>
+            <button class="btn btn-sm btn-outline-primary text-nowrap" type="submit"><i class="bi bi-person-plus me-1"></i>Assign manager</button>
+          </form>
+          {% else %}
+          <div class="small text-secondary-ink">Every manager is already on this project. Create more on the <a href="/admin/people">People</a> page.</div>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-xl-4">
+      <div class="nb-card p-3 p-lg-4">
+        <h3 class="h6 fw-semibold mb-1">Add a workforce member</h3>
+        <p class="small text-secondary-ink">Use an existing workforce email, or enter a new one to create the account. Existing accounts can rely on their account average until you rate them here.</p>
+        <form hx-post="/projects/{{ project.id }}/members" hx-target="#workforce-panel" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" novalidate>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold" for="wm-email">Email</label>
+            <input type="email" class="form-control form-control-sm {{ invalid(errors, 'email') }}" id="wm-email" name="email" value="{{ form.email or '' }}" required autocomplete="off"
+                   hx-get="/projects/{{ project.id }}/members/suggest" hx-include="#wm-email, #wm-cat, #wm-rating" hx-target="#member-suggestion" hx-swap="outerHTML" hx-trigger="input changed delay:400ms, change">
+            {{ field_error(errors, "email") }}
+          </div>
+          {% include "partials/member_suggestion.html" %}
+          <div class="mb-2">
+            <label class="form-label small fw-semibold" for="wm-name">Full name <span class="fw-normal text-secondary-ink">(new accounts)</span></label>
+            <input class="form-control form-control-sm {{ invalid(errors, 'full_name') }}" id="wm-name" name="full_name" value="{{ form.full_name or '' }}">
+            {{ field_error(errors, "full_name") }}
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold" for="wm-pass">Initial password <span class="fw-normal text-secondary-ink">(new accounts)</span></label>
+            <input type="password" class="form-control form-control-sm {{ invalid(errors, 'password') }}" id="wm-pass" name="password" autocomplete="new-password" minlength="8">
+            {{ field_error(errors, "password") }}
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold" for="wm-cat">Skill category</label>
+              <select class="form-select form-select-sm {{ invalid(errors, 'skill_category_id') }}" id="wm-cat" name="skill_category_id" required
+                      hx-get="/projects/{{ project.id }}/members/suggest" hx-include="#wm-email, #wm-cat, #wm-rating" hx-target="#member-suggestion" hx-swap="outerHTML" hx-trigger="change">
+                {% for c in categories %}<option value="{{ c.id }}" {% if form.skill_category_id == c.id|string %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+              </select>
+              {{ field_error(errors, "skill_category_id") }}
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold" for="wm-rating">Star rating</label>
+              {{ member_rating_select(selected_rating, errors, average=average) }}
+              {{ field_error(errors, "skill_rating") }}
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-person-plus me-1"></i>Add to project</button>
+        </form>
+      </div>
+      <div class="small text-secondary-ink mt-3 px-1">
+        <i class="bi bi-info-circle me-1"></i>Star ratings drive auto-assignment: a task goes to someone in its category rated at or above its complexity, with the lightest open workload. Members not yet rated on this project are matched on their account average.
+      </div>
+    </div>
+  </div>
+</div>

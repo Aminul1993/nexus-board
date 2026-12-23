@@ -1,0 +1,70 @@
+{% macro stars_html(n, label="Rating") -%}
+{%- set n = (n or 0)|int -%}
+<span class="stars" title="{{ label }}: {{ n }} of 5" aria-label="{{ label }}: {{ n }} of 5 stars">{{ "★" * n }}<span class="off">{{ "☆" * (5 - n) }}</span></span>
+{%- endmacro %}
+
+{% macro rating_name(n) -%}
+{{ {1: "Junior", 2: "Associate", 3: "Mid-level", 4: "Senior", 5: "Expert"}.get(n, "Unrated") }}
+{%- endmacro %}
+
+{% macro cat_tag(category) -%}
+{%- if category -%}
+<span class="cat-tag" style="--cat-color: {{ category.color }}"><span class="cat-dot"></span>{{ category.name }}</span>
+{%- else -%}
+<span class="cat-tag"><span class="cat-dot"></span>Uncategorised</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro due_pill(task) -%}
+{%- set due = due_badge(task) -%}
+<span class="badge {{ due.css }}" title="{{ due.label }}{% if task.due_date %}: {{ task.due_date|fmt_date }}{% endif %}"><i class="bi {{ due.icon }} me-1"></i>{{ due.text }}</span>
+{%- endmacro %}
+
+{% macro status_badge(status) -%}
+<span class="badge badge-muted d-inline-flex align-items-center gap-1"><span class="status-dot {{ status.value }}"></span>{{ status.label }}</span>
+{%- endmacro %}
+
+{% macro avatar(user, size="", title=None) -%}
+{%- if user -%}
+<span class="avatar {% if size %}avatar-{{ size }}{% endif %}" style="background: {{ user.id|avatar_color }}" title="{{ title or user.full_name }}">{{ user.initials }}</span>
+{%- else -%}
+<span class="avatar avatar-empty {% if size %}avatar-{{ size }}{% endif %}" title="Unassigned"><i class="bi bi-person"></i></span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro comment_item(c) -%}
+<div class="comment-item" id="comment-{{ c.id }}">
+  {{ avatar(c.author, "sm") }}
+  <div class="flex-grow-1 min-w-0">
+    <div class="small">
+      <span class="fw-semibold">{{ c.author.full_name }}</span>
+      <span class="badge badge-muted ms-1">{{ c.author.role.label }}</span>
+      <span class="text-secondary-ink ms-1" title="{{ c.created_at|fmt_datetime }}">{{ c.created_at|timeago }}</span>
+    </div>
+    <div class="comment-body">{{ c.content }}</div>
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro field_error(errors, name) -%}
+{%- if errors and errors.get(name) -%}<div class="invalid-feedback d-block">{{ errors[name] }}</div>{%- endif -%}
+{%- endmacro %}
+
+{% macro invalid(errors, name) -%}{% if errors and errors.get(name) %}is-invalid{% endif %}{%- endmacro %}
+
+{# Star-rating select for the add-member form; re-sent out-of-band after an account lookup.
+   With an account average, the blank option leaves the project rating empty so matching uses it. #}
+{% macro member_rating_select(selected, errors, oob=False, average=None) -%}
+{%- set sel = (selected if selected is not none else "3")|string -%}
+{%- if sel == "" and not average %}{% set sel = "3" %}{% endif -%}
+<select class="form-select form-select-sm {{ invalid(errors, 'skill_rating') }}" id="wm-rating" name="skill_rating"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if average %}<option value="" {% if sel == "" %}selected{% endif %}>Account avg {{ '%.1f'|format(average.average) }}★ ({{ "★" * average.suggested_rating }})</option>{% endif %}
+  {% for n in range(1, 6) %}<option value="{{ n }}" {% if sel == n|string %}selected{% endif %}>{{ "★" * n }}{{ "☆" * (5 - n) }} {{ rating_name(n) }}</option>{% endfor %}
+</select>
+{%- endmacro %}
+
+{% macro account_average(avg) -%}
+{%- if avg -%}
+<span class="small text-secondary-ink" title="Average of {{ avg.count }} project rating{{ '' if avg.count == 1 else 's' }} in {{ avg.name }}, kept on the account">Account avg <span class="stars">{{ '%.1f'|format(avg.average) }}★</span> · {{ avg.count }}</span>
+{%- endif -%}
+{%- endmacro %}

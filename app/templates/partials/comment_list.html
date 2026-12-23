@@ -1,0 +1,2 @@
+{% from "partials/_macros.html" import comment_item %}
+{% for c in comments %}{{ comment_item(c) }}{% endfor %}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="page-header mb-4">
+  <h1>Settings</h1>
+  <div class="text-secondary-ink small">Skill categories are the roles the AI uses to classify tasks and that managers use to rate their teams.</div>
+</div>
+{% with errors = errors or {}, form = form or {}, edit_errors = {}, edit_form = {} %}
+{% include "partials/category_list.html" %}
+{% endwith %}
+{% endblock %}

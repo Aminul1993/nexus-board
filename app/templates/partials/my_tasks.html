@@ -1,0 +1,31 @@
+{% from "partials/_macros.html" import stars_html, cat_tag, due_pill, status_badge %}
+<div id="my-tasks" hx-get="/dashboard/my-tasks" hx-trigger="taskChanged from:body" hx-swap="outerHTML">
+  <div class="nb-card">
+    <div class="d-flex align-items-center p-3 pb-2">
+      <h2 class="h6 fw-semibold mb-0">My open tasks <span class="badge badge-muted ms-1">{{ my_tasks|length }}</span></h2>
+      <span class="small text-secondary-ink ms-auto">Sorted by due date</span>
+    </div>
+    {% if my_tasks %}
+    <div class="list-group list-group-flush">
+      {% for task in my_tasks %}
+      <div class="list-group-item list-group-item-action d-flex flex-wrap align-items-center gap-2 py-3" role="button" tabindex="0"
+           data-modal-url="/tasks/{{ task.id }}/modal" aria-haspopup="dialog">
+        <div class="me-auto min-w-0">
+          <div class="fw-semibold text-truncate">{{ task.title }}</div>
+          <div class="small text-secondary-ink d-flex flex-wrap align-items-center gap-2 mt-1">
+            <span><i class="bi bi-kanban me-1"></i>{{ task.project.name }}</span>
+            {{ cat_tag(task.category) }}
+            {{ stars_html(task.complexity_rating, "Required skill") }}
+          </div>
+        </div>
+        <span class="small text-secondary-ink"><i class="bi bi-clock me-1"></i>{{ task.estimated_hours|hours }}</span>
+        {{ status_badge(task.status) }}
+        {{ due_pill(task) }}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="p-4 pt-2 text-secondary-ink small"><i class="bi bi-check2-circle me-1"></i>Nothing open. Enjoy the calm.</div>
+    {% endif %}
+  </div>
+</div>

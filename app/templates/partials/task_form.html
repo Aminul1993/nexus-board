@@ -1,0 +1,120 @@
+{# Create (task is None) or edit form, rendered as the whole modal content. #}
+{% from "partials/_macros.html" import field_error, invalid, rating_name %}
+{%- if form -%}
+  {%- set f = form -%}
+{%- else -%}
+  {%- set f = {
+    "title": task.title,
+    "description": task.description,
+    "category_id": task.category_id|string if task.category_id else "",
+    "complexity_rating": task.complexity_rating|string,
+    "estimated_hours": "%g"|format(task.estimated_hours),
+    "due_date": task.due_date.isoformat() if task.due_date else "",
+    "assignee_id": task.assignee_id|string if task.assignee_id else "",
+    "status": task.status.value,
+  } -%}
+{%- endif -%}
+<form {% if task %}hx-post="/tasks/{{ task.id }}"{% else %}hx-post="/projects/{{ project.id }}/tasks"{% endif %}
+      hx-target="#task-modal-content" hx-disabled-elt="find button[type=submit]" novalidate>
+  <div class="modal-header">
+    <h2 class="modal-title h5 fw-semibold" id="taskModalTitle">{% if task %}Edit task #{{ task.id }}{% else %}New task{% endif %}</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+  </div>
+  <div class="modal-body">
+    {% if errors %}
+    <div class="alert alert-danger py-2 small"><i class="bi bi-exclamation-circle me-1"></i>Please fix the highlighted fields.</div>
+    {% endif %}
+    <div class="row g-3">
+      <div class="col-12">
+        <label class="form-label small fw-semibold" for="tf-title">Title</label>
+        <input class="form-control {{ invalid(errors, 'title') }}" id="tf-title" name="title" value="{{ f.title or '' }}" maxlength="255" required>
+        {{ field_error(errors, "title") }}
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold" for="tf-desc">Description</label>
+        <textarea class="form-control {{ invalid(errors, 'description') }}" id="tf-desc" name="description" rows="4">{{ f.description or '' }}</textarea>
+        {{ field_error(errors, "description") }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold" for="tf-cat">Skill category</label>
+        <select class="form-select {{ invalid(errors, 'category_id') }}" id="tf-cat" name="category_id">
+          <option value="">— Uncategorised —</option>
+          {% for c in categories %}
+          <option value="{{ c.id }}" {% if f.category_id == c.id|string %}selected{% endif %}>{{ c.name }}{% if not c.is_active %} (inactive){% endif %}</option>
+          {% endfor %}
+        </select>
+        {{ field_error(errors, "category_id") }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold" for="tf-cx">Required skill (complexity)</label>
+        <select class="form-select {{ invalid(errors, 'complexity_rating') }}" id="tf-cx" name="complexity_rating">
+          {% for n in range(1, 6) %}
+          <option value="{{ n }}" {% if f.complexity_rating == n|string %}selected{% endif %}>{{ "★" * n }}{{ "☆" * (5 - n) }} {{ n }} · {{ rating_name(n) }}</option>
+          {% endfor %}
+        </select>
+        {{ field_error(errors, "complexity_rating") }}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold" for="tf-hours">Estimated hours</label>
+        <input type="number" step="0.5" min="0" max="1000" class="form-control {{ invalid(errors, 'estimated_hours') }}" id="tf-hours" name="estimated_hours" value="{{ f.estimated_hours or '' }}">
+        {{ field_error(errors, "estimated_hours") }}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold" for="tf-due">Due date</label>
+        <input type="date" class="form-control {{ invalid(errors, 'due_date') }}" id="tf-due" name="due_date" value="{{ f.due_date or '' }}">
+        {{ field_error(errors, "due_date") }}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold" for="tf-status">Status</label>
+        <select class="form-select {{ invalid(errors, 'status') }}" id="tf-status" name="status">
+          {% for s in STATUSES %}
+          <option value="{{ s.value }}" {% if f.status == s.value %}selected{% endif %}>{{ s.label }}</option>
+          {% endfor %}
+        </select>
+        {{ field_error(errors, "status") }}
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold" for="tf-assignee">Assignee</label>
+        <select class="form-select {{ invalid(errors, 'assignee_id') }}" id="tf-assignee" name="assignee_id">
+          <option value="">— Unassigned —</option>
+          <option value="auto" {% if f.assignee_id == 'auto' %}selected{% endif %}>⚡ Auto-assign (best skill match, lowest workload)</option>
+          {% if former_assignee %}
+          <optgroup label="Current assignee">
+            <option value="{{ former_assignee.id }}" {% if f.assignee_id == former_assignee.id|string %}selected{% endif %}>{{ former_assignee.full_name }} (no longer active on this project)</option>
+          </optgroup>
+          {% endif %}
+          {% set workforce = assignable | selectattr("user.role", "equalto", Role.USER) | list %}
+          {% set managers = assignable | rejectattr("user.role", "equalto", Role.USER) | list %}
+          {% if workforce %}
+          <optgroup label="Workforce">
+            {% for m in workforce %}
+            <option value="{{ m.user_id }}" {% if f.assignee_id == m.user_id|string %}selected{% endif %}>
+              {{ m.user.full_name }} — {{ m.skill_category.name if m.skill_category else "No category" }} {{ "★" * (m.effective.rating if m.effective else 0) }}{% if m.effective and m.effective.from_account %} (account avg){% endif %}
+            </option>
+            {% endfor %}
+          </optgroup>
+          {% endif %}
+          {% if managers %}
+          <optgroup label="Managers">
+            {% for m in managers %}
+            <option value="{{ m.user_id }}" {% if f.assignee_id == m.user_id|string %}selected{% endif %}>{{ m.user.full_name }}</option>
+            {% endfor %}
+          </optgroup>
+          {% endif %}
+        </select>
+        <div class="form-text">Choosing a person records a manual override; the re-assign engine will leave it alone.</div>
+        {{ field_error(errors, "assignee_id") }}
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    {% if task %}
+    <button type="button" class="btn btn-outline-secondary btn-sm" hx-get="/tasks/{{ task.id }}/modal" hx-target="#task-modal-content">Cancel</button>
+    {% else %}
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+    {% endif %}
+    <button type="submit" class="btn btn-primary btn-sm">
+      <span class="spinner-border spinner-border-sm htmx-indicator me-1"></span>{% if task %}Save changes{% else %}Create task{% endif %}
+    </button>
+  </div>
+</form>

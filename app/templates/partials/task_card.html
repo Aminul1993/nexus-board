@@ -1,0 +1,27 @@
+{% from "partials/_macros.html" import stars_html, cat_tag, due_pill, avatar %}
+{%- set due = due_badge(task) -%}
+{%- set member = members_by_user.get(task.assignee_id) if task.assignee_id else None -%}
+<article class="task-card{% if due.state == 'overdue' %} is-overdue{% endif %}{% if task.status == TaskStatus.DONE %} is-done{% endif %}"
+     id="task-{{ task.id }}" data-task-id="{{ task.id }}" data-modal-url="/tasks/{{ task.id }}/modal"
+     tabindex="0" role="button" aria-haspopup="dialog" aria-label="{{ task.title }} — {{ task.status.label }}, {{ due.text }}">
+  <div class="d-flex align-items-center justify-content-between gap-2">
+    {{ cat_tag(task.category) }}
+    {{ stars_html(task.complexity_rating, "Required skill") }}
+  </div>
+  <div class="task-title">{{ task.title }}</div>
+  <div class="task-meta">
+    {{ due_pill(task) }}
+    <span title="Estimated effort"><i class="bi bi-clock me-1"></i>{{ task.estimated_hours|hours }}</span>
+    <span class="ms-auto d-inline-flex align-items-center gap-2">
+      <span class="d-inline-flex align-items-center gap-1" title="Comments">
+        <i class="bi bi-chat-left-text"></i><span id="comment-count-{{ task.id }}">{{ task.comment_count or 0 }}</span>
+      </span>
+      {% if task.assignee %}
+        {% set eff = member.effective if member else None %}
+        {{ avatar(task.assignee, "sm", task.assignee.full_name ~ ((" · " ~ ("★" * eff.rating) ~ (" (account avg)" if eff.from_account else "")) if eff else "")) }}
+      {% else %}
+        {{ avatar(None, "sm") }}
+      {% endif %}
+    </span>
+  </div>
+</article>

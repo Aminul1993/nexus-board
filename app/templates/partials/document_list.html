@@ -1,0 +1,75 @@
+{% from "partials/_macros.html" import avatar %}
+<div id="documents-panel">
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="nb-card p-3 p-lg-4">
+        <h3 class="h6 fw-semibold mb-1"><i class="bi bi-stars me-1 text-primary"></i>Generate tasks from a BRD</h3>
+        <p class="small text-secondary-ink">Upload a Business Requirements Document. The AI splits it into sub-tasks, each tagged with one of your active skill categories, a 1–5★ complexity, an hour estimate and a due date.</p>
+        <form hx-post="/projects/{{ project.id }}/documents" hx-encoding="multipart/form-data"
+              hx-target="#documents-panel" hx-swap="outerHTML"
+              hx-disabled-elt="find button[type=submit], find input">
+          <input type="file" class="form-control mb-2" name="file" accept=".pdf,.docx,.txt" required aria-label="BRD file">
+          <div class="form-text mb-2">.pdf, .docx or .txt · up to {{ max_upload_mb }} MB</div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="auto_assign" value="true" id="auto-assign" checked>
+            <label class="form-check-label small" for="auto-assign">Auto-assign the new tasks to the team</label>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">
+            <span class="spinner-border spinner-border-sm htmx-indicator me-1"></span>
+            <span class="hide-on-request"><i class="bi bi-magic me-1"></i>Upload &amp; generate tasks</span>
+            <span class="htmx-indicator">Analysing document…</span>
+          </button>
+          <div class="htmx-indicator small text-secondary-ink mt-2 w-100 text-center">Reading the document and asking the AI. This can take up to a minute.</div>
+        </form>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="nb-card">
+        <div class="p-3 pb-2"><h3 class="h6 fw-semibold mb-0">Uploaded documents <span class="badge badge-muted ms-1">{{ documents|length }}</span></h3></div>
+        {% if documents %}
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead><tr><th>Document</th><th>Result</th><th>Uploaded</th><th></th></tr></thead>
+            <tbody>
+            {% for d in documents %}
+            <tr>
+              <td class="text-break">
+                <i class="bi {{ 'bi-filetype-pdf' if d.original_filename.lower().endswith('.pdf') else ('bi-file-earmark-word' if d.original_filename.lower().endswith('.docx') else 'bi-file-earmark-text') }} me-1"></i>{{ d.original_filename }}
+                <div class="small text-secondary-ink">{{ (d.size_bytes / 1024)|round(1) }} KB</div>
+              </td>
+              <td>
+                {% if d.status.value == "processed" %}
+                  <span class="badge text-bg-success-subtle"><i class="bi bi-check-circle me-1"></i>{{ d.task_count }} tasks</span>
+                {% elif d.is_busy %}
+                  <span class="badge badge-muted"><span class="spinner-border spinner-border-sm me-1" style="width:.65rem;height:.65rem" aria-hidden="true"></span>Processing…</span>
+                {% else %}
+                  <span class="badge text-bg-danger"><i class="bi bi-x-circle me-1"></i>Failed</span>
+                  <div class="small text-danger mt-1">{{ d.error_message or "Interrupted before it finished." }}</div>
+                {% endif %}
+              </td>
+              <td class="small text-nowrap">
+                <span title="{{ d.created_at|fmt_datetime }}">{{ d.created_at|timeago }}</span>
+                {% if d.uploaded_by %}<div class="text-secondary-ink">{{ d.uploaded_by.full_name }}</div>{% endif %}
+              </td>
+              <td class="text-end">
+                {% if d.status.value != "processed" and not d.is_busy and d.extracted_text %}
+                <button type="button" class="btn btn-sm btn-outline-primary text-nowrap"
+                        hx-post="/projects/{{ project.id }}/documents/{{ d.id }}/retry"
+                        hx-vals='{"auto_assign": "true"}'
+                        hx-target="#documents-panel" hx-swap="outerHTML" hx-disabled-elt="this">
+                  <span class="spinner-border spinner-border-sm htmx-indicator me-1"></span>Retry
+                </button>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="p-4 pt-2 small text-secondary-ink">No documents uploaded yet.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>

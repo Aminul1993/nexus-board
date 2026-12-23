@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body %}
+<main class="login-shell">
+  <div class="login-card">
+    <div class="text-center mb-4">
+      <span class="nb-brand-mark mb-3" style="width:3rem;height:3rem;font-size:1.4rem;border-radius:.8rem"><i class="bi bi-diagram-3-fill"></i></span>
+      <h1 class="h4 fw-semibold mb-1">Sign in to {{ app_name }}</h1>
+      <p class="text-secondary-ink small mb-0">AI task breakdown and workforce allocation</p>
+    </div>
+
+    <div class="nb-card p-4 shadow-sm">
+      {% if error %}
+      <div class="alert alert-danger py-2 small d-flex gap-2 align-items-center" role="alert">
+        <i class="bi bi-exclamation-circle-fill"></i><span>{{ error }}</span>
+      </div>
+      {% endif %}
+      <form method="post" action="/login" novalidate>
+        {{ csrf_input(request) }}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="mb-3">
+          <label for="email" class="form-label small fw-semibold">Email</label>
+          <input type="email" class="form-control" id="email" name="email" value="{{ email }}" autocomplete="username" required autofocus>
+        </div>
+        <div class="mb-4">
+          <label for="password" class="form-label small fw-semibold">Password</label>
+          <input type="password" class="form-control" id="password" name="password" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Sign in</button>
+      </form>
+    </div>
+
+    {% if not is_production %}
+    <details class="demo-accounts nb-card p-3 mt-3 small">
+      <summary class="text-secondary-ink">Demo accounts (after running <code>seed.py</code>)</summary>
+      <ul class="list-unstyled mb-0 mt-2 d-grid gap-1">
+        <li><span class="badge text-bg-dark me-1">Admin</span><code>admin@example.com</code> / <code>admin123</code></li>
+        <li><span class="badge text-bg-primary me-1">Manager</span><code>manager@example.com</code> / <code>manager123</code></li>
+        <li><span class="badge badge-muted me-1">Workforce</span><code>user1@example.com</code> … <code>user4@example.com</code> / <code>user123</code></li>
+      </ul>
+    </details>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

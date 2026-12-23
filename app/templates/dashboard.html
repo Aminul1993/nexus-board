@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import avatar %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+{% set is_workforce = current_user.role == Role.USER %}
+<div class="page-header d-flex flex-wrap align-items-center gap-3 mb-4">
+  <div>
+    <h1>Good to see you, {{ current_user.full_name.split(' ')[0] }}</h1>
+    <div class="text-secondary-ink small">
+      {% if current_user.role == Role.ADMIN %}Organisation overview across every project
+      {% elif current_user.role == Role.MANAGER %}Projects you manage
+      {% else %}Your projects and the tasks assigned to you{% endif %}
+      · {{ today|fmt_date("%A %d %B %Y") }}
+    </div>
+  </div>
+  {% if current_user.role == Role.ADMIN %}
+  <button class="btn btn-primary ms-auto" data-bs-toggle="modal" data-bs-target="#newProjectModal"><i class="bi bi-plus-lg me-1"></i>New project</button>
+  {% endif %}
+</div>
+
+{# ---- KPI tiles ---- #}
+<div class="row g-3 mb-4">
+  {% if is_workforce %}
+    {% set tiles = [
+      ("bi-list-check", "Open tasks", kpis.open, "assigned to you"),
+      ("bi-play-circle", "In progress", kpis.in_progress, "currently active"),
+      ("bi-exclamation-octagon", "Overdue", kpis.overdue, "past their due date"),
+      ("bi-hourglass-split", "Hours remaining", kpis.open_hours|hours, "estimated, open tasks"),
+    ] %}
+  {% else %}
+    {% set tiles = [
+      ("bi-kanban", "Projects", kpis.projects, "active"),
+      ("bi-list-check", "Open tasks", kpis.open_tasks, (kpis.open_hours|hours) ~ " of estimated work"),
+      ("bi-exclamation-octagon", "Overdue", kpis.overdue, "need attention"),
+      ("bi-people", "Workforce", kpis.workforce, "people across your projects"),
+    ] %}
+  {% endif %}
+  {% for icon, label, value, sub in tiles %}
+  <div class="col-6 col-xl-3">
+    <div class="nb-card stat-tile {% if label == 'Overdue' and value %}is-critical{% endif %}">
+      <div class="stat-label"><i class="bi {{ icon }}"></i>{{ label }}</div>
+      <div class="stat-value">{{ value }}</div>
+      <div class="stat-sub">{{ sub }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if is_workforce %}
+<div class="row g-4">
+  <div class="col-xl-8">{% include "partials/my_tasks.html" %}</div>
+  <div class="col-xl-4">
+    <h2 class="nb-section-title mb-2">My projects</h2>
+    <div class="d-grid gap-3">
+      {% for p in projects %}
+      <a class="nb-card project-card p-3" href="/projects/{{ p.id }}">
+        <div class="fw-semibold">{{ p.name }}</div>
+        {% set d = p.days_to_deadline(today) %}
+        <div class="small text-secondary-ink">{% if d is not none %}Deadline {{ p.deadline|fmt_date }} · {{ d }} days left{% else %}No deadline{% endif %}</div>
+      </a>
+      {% else %}
+      <div class="nb-card p-3 small text-secondary-ink">You have not been added to a project yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% else %}
+
+<div class="d-flex align-items-center mb-2"><h2 class="nb-section-title mb-0">Projects</h2></div>
+<div class="row g-3 mb-4">
+  {% for p in projects %}
+  {% set s = stats[p.id] %}
+  {% set pct = ((s.done / s.tasks) * 100)|round|int if s.tasks else 0 %}
+  {% set d = p.days_to_deadline(today) %}
+  <div class="col-md-6 col-xxl-4">
+    <a class="nb-card project-card p-3 p-lg-4" href="/projects/{{ p.id }}">
+      <div class="d-flex align-items-start gap-2 mb-1">
+        <h3 class="h6 fw-semibold mb-0 me-auto">{{ p.name }}</h3>
+        {% if d is not none %}
+          {% if d < 0 %}<span class="badge text-bg-danger"><i class="bi bi-flag-fill me-1"></i>{{ -d }}d past deadline</span>
+          {% elif d <= 7 %}<span class="badge text-bg-warning"><i class="bi bi-flag me-1"></i>{{ d }}d left</span>
+          {% else %}<span class="badge badge-muted"><i class="bi bi-flag me-1"></i>{{ p.deadline|fmt_date("%d %b") }}</span>{% endif %}
+        {% endif %}
+      </div>
+      <p class="small text-secondary-ink mb-3 text-truncate">{{ p.description or "No description" }}</p>
+      <div class="d-flex justify-content-between small mb-1"><span>{{ s.done }} / {{ s.tasks }} tasks done</span><span class="text-secondary-ink">{{ pct }}%</span></div>
+      <div class="progress mb-3" role="progressbar" aria-label="Completion" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width: {{ pct }}%"></div></div>
+      <div class="d-flex align-items-center gap-3 small text-secondary-ink">
+        <span title="Workforce"><i class="bi bi-people me-1"></i>{{ s.workforce }}</span>
+        <span title="Open hours"><i class="bi bi-hourglass-split me-1"></i>{{ s.open_hours|hours }}</span>
+        {% if s.overdue %}<span class="text-danger fw-semibold"><i class="bi bi-exclamation-octagon-fill me-1"></i>{{ s.overdue }} overdue</span>{% endif %}
+        <span class="ms-auto avatar-stack">{% for m in s.managers[:3] %}{{ avatar(m, "sm", m.full_name ~ " (manager)") }}{% endfor %}</span>
+      </div>
+    </a>
+  </div>
+  {% else %}
+  <div class="col-12">
+    <div class="nb-card p-4 text-center text-secondary-ink">
+      <i class="bi bi-kanban fs-2 d-block mb-2"></i>
+      {% if current_user.role == Role.ADMIN %}No projects yet. Create the first one to get started.{% else %}No projects have been assigned to you yet. An admin can add you to one.{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if projects %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <h2 class="nb-section-title mb-0">Analytics</h2>
+  <label for="analytics-project" class="visually-hidden">Project</label>
+  <select id="analytics-project" class="form-select form-select-sm ms-auto" style="max-width: 20rem" data-analytics-switch>
+    {% for p in projects %}<option value="/api/projects/{{ p.id }}/analytics">{{ p.name }}</option>{% endfor %}
+  </select>
+</div>
+{% with analytics_url = "/api/projects/" ~ projects[0].id ~ "/analytics" %}{% include "partials/analytics_panel.html" %}{% endwith %}
+{% endif %}
+{% endif %}
+
+{% if current_user.role == Role.ADMIN %}
+<div class="modal fade" id="newProjectModal" tabindex="-1" aria-labelledby="newProjectTitle" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" method="post" action="/projects">
+      {{ csrf_input(request) }}
+      <div class="modal-header"><h2 class="modal-title h5" id="newProjectTitle">New project</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label small fw-semibold" for="np-name">Name</label><input class="form-control" id="np-name" name="name" required minlength="2" maxlength="200"></div>
+        <div class="mb-3"><label class="form-label small fw-semibold" for="np-desc">Description</label><textarea class="form-control" id="np-desc" name="description" rows="3"></textarea></div>
+        <div class="mb-3"><label class="form-label small fw-semibold" for="np-deadline">Target deadline</label><input type="date" class="form-control" id="np-deadline" name="deadline"></div>
+        <div>
+          <label class="form-label small fw-semibold" for="np-managers">Managers</label>
+          <select class="form-select" id="np-managers" name="manager_ids" multiple size="{{ [all_managers|length, 4]|min or 1 }}">
+            {% for m in all_managers %}<option value="{{ m.id }}">{{ m.full_name }} ({{ m.email }})</option>{% endfor %}
+          </select>
+          <div class="form-text">{% if all_managers %}Ctrl/Cmd-click to choose several. You can change this later.{% else %}No managers yet. Create them on the <a href="/admin/people">People</a> page.{% endif %}</div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit">Create project</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

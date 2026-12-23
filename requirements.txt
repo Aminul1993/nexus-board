@@ -1,0 +1,17 @@
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30
+SQLAlchemy>=2.0.30,<2.1
+alembic>=1.13,<2.0
+psycopg[binary]>=3.2,<4.0
+pydantic>=2.7,<3.0
+pydantic-settings>=2.3,<3.0
+Jinja2>=3.1,<4.0
+python-multipart>=0.0.9
+itsdangerous>=2.2,<3.0
+bcrypt>=4.1
+# IANA time zone data for APP_TIMEZONE (Windows and slim containers ship none).
+tzdata>=2024.1
+# PyMuPDF 2.x pulls in onnxruntime/numpy for layout analysis; plain text extraction only needs 1.x.
+PyMuPDF>=1.25,<2.0
+python-docx>=1.1
+groq>=0.13

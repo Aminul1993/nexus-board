@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block content %}
+{% set d = project.days_to_deadline(today) %}
+<div class="page-header d-flex flex-wrap align-items-start gap-3 mb-3">
+  <div class="me-auto min-w-0">
+    <nav aria-label="breadcrumb"><ol class="breadcrumb small mb-1"><li class="breadcrumb-item"><a href="/dashboard">Dashboard</a></li><li class="breadcrumb-item active" aria-current="page">Project</li></ol></nav>
+    <h1 class="text-break">{{ project.name }}</h1>
+    <div class="small text-secondary-ink d-flex flex-wrap gap-3 mt-1">
+      {% if project.deadline %}
+      <span class="{% if d < 0 %}text-danger fw-semibold{% elif d <= 7 %}text-warning-emphasis fw-semibold{% endif %}">
+        <i class="bi bi-flag me-1"></i>Deadline {{ project.deadline|fmt_date }}
+        ({% if d < 0 %}{{ -d }} days overdue{% elif d == 0 %}today{% else %}{{ d }} days left{% endif %})
+      </span>
+      {% endif %}
+      {% if project.description %}<span class="text-truncate" style="max-width: 48rem">{{ project.description }}</span>{% endif %}
+    </div>
+  </div>
+  {% if access.can_manage %}
+  <div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-outline-secondary" hx-post="/projects/{{ project.id }}/reassign" hx-swap="none"
+            hx-confirm="Re-run auto-assignment? Unassigned tasks and auto-assigned To Do tasks may move. Manual overrides and work in progress stay put."
+            hx-disabled-elt="this">
+      <span class="spinner-border spinner-border-sm htmx-indicator me-1"></span><i class="bi bi-shuffle me-1 hide-on-request"></i>Re-assign tasks
+    </button>
+    <button class="btn btn-outline-primary" data-open-tab="#tab-documents"><i class="bi bi-cloud-arrow-up me-1"></i>Upload BRD</button>
+    <button class="btn btn-primary" data-task-new-url="/projects/{{ project.id }}/tasks/new"><i class="bi bi-plus-lg me-1"></i>New task</button>
+  </div>
+  {% endif %}
+</div>
+
+<ul class="nav nav-tabs mb-4" role="tablist">
+  <li class="nav-item" role="presentation"><button class="nav-link active" id="tab-board" data-bs-toggle="tab" data-bs-target="#pane-board" type="button" role="tab" aria-controls="pane-board" aria-selected="true"><i class="bi bi-kanban me-1"></i>Board</button></li>
+  {% if access.can_manage %}
+  <li class="nav-item" role="presentation"><button class="nav-link" id="tab-analytics" data-bs-toggle="tab" data-bs-target="#pane-analytics" type="button" role="tab" aria-controls="pane-analytics" aria-selected="false"><i class="bi bi-bar-chart me-1"></i>Analytics</button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link" id="tab-team" data-bs-toggle="tab" data-bs-target="#pane-team" type="button" role="tab" aria-controls="pane-team" aria-selected="false"><i class="bi bi-people me-1"></i>Team</button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link" id="tab-documents" data-bs-toggle="tab" data-bs-target="#pane-documents" type="button" role="tab" aria-controls="pane-documents" aria-selected="false"><i class="bi bi-file-earmark-text me-1"></i>Documents</button></li>
+  {% if access.is_admin %}
+  <li class="nav-item" role="presentation"><button class="nav-link" id="tab-settings" data-bs-toggle="tab" data-bs-target="#pane-settings" type="button" role="tab" aria-controls="pane-settings" aria-selected="false"><i class="bi bi-gear me-1"></i>Project settings</button></li>
+  {% endif %}
+  {% endif %}
+</ul>
+
+<div class="tab-content">
+  <div class="tab-pane fade show active" id="pane-board" role="tabpanel" aria-labelledby="tab-board" tabindex="0">
+    {% if not access.can_manage %}
+    <div class="row g-3 mb-3">
+      {% for label, value, icon in [("Open tasks", my_summary.open, "bi-list-check"), ("Overdue", my_summary.overdue, "bi-exclamation-octagon"), ("Hours remaining", my_summary.open_hours|hours, "bi-hourglass-split"), ("Completed", my_summary.done, "bi-check2-circle")] %}
+      <div class="col-6 col-lg-3"><div class="nb-card stat-tile {% if label == 'Overdue' and value %}is-critical{% endif %}"><div class="stat-label"><i class="bi {{ icon }}"></i>{{ label }}</div><div class="stat-value">{{ value }}</div></div></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% include "partials/kanban_board.html" %}
+  </div>
+
+  {% if access.can_manage %}
+  <div class="tab-pane fade" id="pane-analytics" role="tabpanel" aria-labelledby="tab-analytics" tabindex="0">
+    {% with analytics_url = "/api/projects/" ~ project.id ~ "/analytics" %}{% include "partials/analytics_panel.html" %}{% endwith %}
+  </div>
+  <div class="tab-pane fade" id="pane-team" role="tabpanel" aria-labelledby="tab-team" tabindex="0">
+    {% with errors = {}, form = {} %}{% include "partials/workforce_list.html" %}{% endwith %}
+  </div>
+  <div class="tab-pane fade" id="pane-documents" role="tabpanel" aria-labelledby="tab-documents" tabindex="0">
+    {% include "partials/document_list.html" %}
+  </div>
+  {% if access.is_admin %}
+  <div class="tab-pane fade" id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" tabindex="0">
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <form class="nb-card p-3 p-lg-4" method="post" action="/projects/{{ project.id }}/edit">
+          {{ csrf_input(request) }}
+          <h2 class="h6 fw-semibold mb-3">Project details</h2>
+          <div class="mb-3"><label class="form-label small fw-semibold" for="ps-name">Name</label><input class="form-control" id="ps-name" name="name" value="{{ project.name }}" required minlength="2" maxlength="200"></div>
+          <div class="mb-3"><label class="form-label small fw-semibold" for="ps-desc">Description</label><textarea class="form-control" id="ps-desc" name="description" rows="3">{{ project.description }}</textarea></div>
+          <div class="mb-3"><label class="form-label small fw-semibold" for="ps-deadline">Target deadline</label><input type="date" class="form-control" id="ps-deadline" name="deadline" value="{{ project.deadline.isoformat() if project.deadline else '' }}"></div>
+          <button class="btn btn-primary" type="submit">Save details</button>
+        </form>
+      </div>
+      <div class="col-lg-5">
+        <form class="nb-card p-3 p-lg-4 border-danger-subtle" method="post" action="/projects/{{ project.id }}/delete"
+              onsubmit='return confirm({{ ("Delete “" ~ project.name ~ "” with all its tasks, documents and comments? This cannot be undone.")|tojson }})'>
+          {{ csrf_input(request) }}
+          <h2 class="h6 fw-semibold text-danger mb-1">Delete project</h2>
+          <p class="small text-secondary-ink">Removes the project with every task, document, comment and membership. Accounts are kept.</p>
+          <button class="btn btn-outline-danger" type="submit"><i class="bi bi-trash me-1"></i>Delete project</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,42 @@
+{# Account lookup for the add-member form. With oob, also re-sends the rating select pre-set to the suggestion. #}
+{% from "partials/_macros.html" import avatar, member_rating_select %}
+<div id="member-suggestion" class="mb-2" aria-live="polite">
+{% if suggestion and suggestion.user %}
+  {% set u = suggestion.user %}
+  <div class="member-hint{% if suggestion.problem %} is-problem{% endif %}">
+    <div class="d-flex align-items-center gap-2">
+      {{ avatar(u, "sm") }}<span class="fw-semibold">{{ u.full_name }}</span>
+      <span class="badge badge-muted ms-auto">Existing account</span>
+    </div>
+    {% if suggestion.problem %}
+      <div class="mt-2"><i class="bi bi-exclamation-circle me-1"></i>{{ suggestion.problem }}</div>
+    {% else %}
+      {% if suggestion.averages %}
+      <div class="text-secondary-ink mt-2 mb-1">Average ratings on this account</div>
+      <div class="d-flex flex-wrap gap-1">
+        {% for a in suggestion.averages %}
+        <span class="cat-tag{% if suggestion.current and a.category_id == suggestion.current.category_id %} is-selected{% endif %}"
+              style="--cat-color: {{ a.color }}" title="{{ a.count }} project rating{{ '' if a.count == 1 else 's' }}">
+          <span class="cat-dot"></span>{{ a.name }} <span class="stars">{{ '%.1f'|format(a.average) }}★</span>
+        </span>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-secondary-ink mt-2">No rating history yet.</div>
+      {% endif %}
+      <div class="mt-2">
+        {% if suggestion.current %}
+          {% set c = suggestion.current %}
+          <i class="bi bi-magic me-1"></i>Until you rate them here, auto-assignment uses their {{ c.name }} account average: {{ '%.1f'|format(c.average) }}★ over {{ c.count }} project{{ '' if c.count == 1 else 's' }}, matched as {{ "★" * c.suggested_rating }}. Pick a star rating instead to set one for this project.
+        {% else %}
+          <i class="bi bi-info-circle me-1"></i>No history in this category, so choose a rating.
+        {% endif %}
+        Name and password are not needed.
+      </div>
+    {% endif %}
+  </div>
+{% elif suggestion and suggestion.new_account %}
+  <div class="small text-secondary-ink"><i class="bi bi-person-plus me-1"></i>New account: enter a name and an initial password.</div>
+{% endif %}
+</div>
+{% if oob %}{{ member_rating_select(selected_rating, errors, oob=True, average=average) }}{% endif %}

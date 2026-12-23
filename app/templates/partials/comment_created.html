@@ -1,0 +1,5 @@
+{% from "partials/_macros.html" import comment_item %}
+{{ comment_item(comment) }}
+{# Out-of-band swaps keep the Kanban card badge and modal heading in sync. #}
+<span id="comment-count-{{ task.id }}" hx-swap-oob="true">{{ count }}</span>
+<span class="badge badge-muted" id="modal-comment-count-{{ task.id }}" hx-swap-oob="true">{{ count }}</span>

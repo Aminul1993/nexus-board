@@ -1,0 +1,42 @@
+{# Re-fetches itself whenever a task changes elsewhere (modal edits, BRD upload, re-assign). #}
+{% set members_by_user = board.members_by_user %}
+<div id="kanban-board"
+     data-project-id="{{ project.id }}"
+     data-filter="{{ board.filter }}"
+     hx-get="/projects/{{ project.id }}/board?filter={{ board.filter }}"
+     hx-trigger="taskChanged from:body"
+     hx-swap="outerHTML">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="btn-group filter-toggle" role="group" aria-label="Filter tasks">
+      {% for key, label in board.filters.items() %}
+      <button type="button"
+              class="btn btn-sm {% if board.filter == key %}btn-dark{% else %}btn-outline-secondary{% endif %}"
+              hx-get="/projects/{{ project.id }}/board?filter={{ key }}"
+              hx-target="#kanban-board" hx-swap="outerHTML"
+              aria-pressed="{{ 'true' if board.filter == key else 'false' }}">
+        {% if key == 'overdue' %}<i class="bi bi-exclamation-octagon me-1"></i>{% elif key == 'mine' %}<i class="bi bi-person me-1"></i>{% else %}<i class="bi bi-collection me-1"></i>{% endif %}{{ label }}
+      </button>
+      {% endfor %}
+    </div>
+    <span class="small text-secondary-ink ms-1">{{ board.total }} task{{ '' if board.total == 1 else 's' }}</span>
+    <span class="small text-secondary-ink ms-auto d-none d-md-inline"><i class="bi bi-arrows-move me-1"></i>Drag cards between columns to update status</span>
+  </div>
+
+  <div class="row g-3">
+    {% for status in STATUSES %}
+    <div class="col-12 col-lg-4">
+      <section class="kanban-column" aria-label="{{ status.label }}">
+        <header class="kanban-column-header">
+          <span class="status-dot {{ status.value }}"></span>{{ status.label }}
+          <span class="badge rounded-pill count" data-count-for="{{ status.value }}">{{ board.columns[status]|length }}</span>
+        </header>
+        <div class="kanban-column-body" data-status="{{ status.value }}">
+          {% for task in board.columns[status] %}
+            {% include "partials/task_card.html" %}
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+    {% endfor %}
+  </div>
+</div>

@@ -1,0 +1,51 @@
+{% from "partials/_macros.html" import avatar, field_error, invalid %}
+<div id="manager-section">
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="nb-card p-3 p-lg-4">
+        <h2 class="h6 fw-semibold mb-1">Create a manager account</h2>
+        <p class="small text-secondary-ink">Managers run the projects you assign them to: they add the workforce, upload BRDs and manage tasks.</p>
+        <form hx-post="/admin/managers" hx-target="#manager-section" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]" novalidate>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold" for="mgr-name">Full name</label>
+            <input class="form-control {{ invalid(errors, 'full_name') }}" id="mgr-name" name="full_name" value="{{ form.full_name or '' }}" required>
+            {{ field_error(errors, "full_name") }}
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold" for="mgr-email">Email</label>
+            <input type="email" class="form-control {{ invalid(errors, 'email') }}" id="mgr-email" name="email" value="{{ form.email or '' }}" required>
+            {{ field_error(errors, "email") }}
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="mgr-pass">Initial password</label>
+            <input type="password" class="form-control {{ invalid(errors, 'password') }}" id="mgr-pass" name="password" autocomplete="new-password" minlength="8" required>
+            {{ field_error(errors, "password") }}
+          </div>
+          <button class="btn btn-primary w-100" type="submit"><i class="bi bi-person-plus me-1"></i>Create manager</button>
+        </form>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="nb-card h-100">
+        <div class="p-3 pb-2"><h2 class="h6 fw-semibold mb-0">Managers <span class="badge badge-muted ms-1">{{ managers|length }}</span></h2></div>
+        <ul class="list-group list-group-flush">
+          {% for u in managers %}
+          <li class="list-group-item d-flex align-items-center gap-2">
+            {{ avatar(u) }}
+            <div class="lh-sm me-auto">
+              <div class="fw-semibold">{{ u.full_name }}{% if not u.is_active %} <span class="badge text-bg-secondary">inactive</span>{% endif %}</div>
+              <div class="small text-secondary-ink">{{ u.email }}</div>
+            </div>
+            <div class="small text-secondary-ink text-end">
+              {% set projects = u.memberships | map(attribute="project.name") | list %}
+              {{ projects | join(", ") if projects else "No projects yet" }}
+            </div>
+          </li>
+          {% else %}
+          <li class="list-group-item small text-secondary-ink">No managers yet.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>

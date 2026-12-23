@@ -1,0 +1,136 @@
+{% from "partials/_macros.html" import stars_html, rating_name, cat_tag, due_pill, status_badge, avatar %}
+{% if mode == "edit" %}
+  {% include "partials/task_form.html" %}
+{% else %}
+{%- set member = members_by_user.get(task.assignee_id) if task.assignee_id else None -%}
+<div class="modal-header border-0 pb-0 align-items-start">
+  <div class="min-w-0 flex-grow-1">
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+      {{ cat_tag(task.category) }}
+      {{ status_badge(task.status) }}
+      {% if task.document %}<span class="badge badge-muted" title="Generated from {{ task.document.original_filename }}"><i class="bi bi-stars me-1"></i>AI · BRD</span>{% endif %}
+    </div>
+    <h2 class="modal-title h5 fw-semibold mb-1" id="taskModalTitle">{{ task.title }}</h2>
+    <div class="small text-secondary-ink">{{ project.name }} · Task #{{ task.id }}</div>
+  </div>
+  <button type="button" class="btn-close ms-3" data-bs-dismiss="modal" aria-label="Close"></button>
+</div>
+
+<div class="modal-body">
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <h3 class="nb-section-title mb-2">Description</h3>
+      <p class="task-description mb-4">{{ task.description or "No description provided." }}</p>
+
+      <h3 class="nb-section-title mb-2 d-flex align-items-center gap-2">
+        Comments <span class="badge badge-muted" id="modal-comment-count-{{ task.id }}">{{ task.comments|length }}</span>
+        <span class="ms-auto small fw-normal text-lowercase" style="letter-spacing:0"><i class="bi bi-broadcast me-1"></i>live</span>
+      </h3>
+      <div class="comments">
+        <div class="comment-thread" id="comment-thread-{{ task.id }}"
+             hx-get="/tasks/{{ task.id }}/comments" hx-trigger="every 10s" hx-swap="innerHTML">
+          {% with comments = task.comments %}{% include "partials/comment_list.html" %}{% endwith %}
+        </div>
+        <p class="comments-empty small text-secondary-ink mb-2">No comments yet. Post a progress note or a question.</p>
+      </div>
+
+      {% if ta.can_work_on %}
+      <form class="mt-2" hx-post="/tasks/{{ task.id }}/comments"
+            hx-target="#comment-thread-{{ task.id }}" hx-swap="beforeend scroll:bottom"
+            hx-disabled-elt="find button"
+            hx-on::after-request="if (event.detail.successful) this.reset()">
+        <label for="comment-input-{{ task.id }}" class="visually-hidden">Comment</label>
+        <textarea id="comment-input-{{ task.id }}" name="content" class="form-control" rows="2" maxlength="5000" required
+                  placeholder="Add a comment or progress note…"
+                  onkeydown="if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); this.form.requestSubmit(); }"></textarea>
+        <div class="d-flex align-items-center mt-2">
+          <span class="small text-secondary-ink">Ctrl + Enter to post</span>
+          <button type="submit" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-send me-1"></i>Post comment</button>
+        </div>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="col-lg-5">
+      <div class="nb-card p-3">
+        <dl class="task-detail-grid mb-0">
+          <dt>Status</dt>
+          <dd>
+            {% if ta.can_work_on %}
+            <div class="btn-group btn-group-sm w-100" role="group" aria-label="Change status">
+              {% for s in STATUSES %}
+              <button type="button"
+                      class="btn {% if task.status == s %}btn-dark{% else %}btn-outline-secondary{% endif %}"
+                      {% if task.status != s %}hx-patch="/tasks/{{ task.id }}/status" hx-vals='{{ {"status": s.value, "source": "modal"}|tojson_attr }}' hx-target="#task-modal-content"{% else %}aria-current="true"{% endif %}>
+                <span class="status-dot {{ s.value }} me-1"></span>{{ s.label }}
+              </button>
+              {% endfor %}
+            </div>
+            {% else %}
+              {{ status_badge(task.status) }}
+            {% endif %}
+          </dd>
+
+          <dt>Assignee</dt>
+          <dd class="d-flex align-items-center gap-2">
+            {{ avatar(task.assignee, "lg") }}
+            {% if task.assignee %}
+            <div class="lh-sm">
+              <div class="fw-semibold">{{ task.assignee.full_name }}
+                {% if task.assignment_source %}<span class="badge badge-muted ms-1">{{ "auto" if task.assignment_source.value == "auto" else "manual" }}</span>{% endif %}
+              </div>
+              <div class="small text-secondary-ink">
+                {% if member and member.effective %}{{ stars_html(member.effective.rating, "Skill") }} {{ rating_name(member.effective.rating) }}{% if member.skill_category %} · {{ member.skill_category.name }}{% endif %}{% if member.effective.from_account %} · <span title="Not yet rated on this project">account avg {{ '%.1f'|format(member.effective.average) }}★</span>{% endif %}
+                {% else %}{{ task.assignee.role.label }}{% endif %}
+              </div>
+            </div>
+            {% else %}
+            <span class="text-secondary-ink">Unassigned</span>
+            {% endif %}
+          </dd>
+
+          <dt>Required skill level</dt>
+          <dd>{{ stars_html(task.complexity_rating, "Required skill") }} <span class="small text-secondary-ink">{{ rating_name(task.complexity_rating) }}</span></dd>
+
+          <dt>Skill alignment</dt>
+          <dd>
+            <div class="alignment {{ alignment.state }}">
+              <i class="bi {{ {'matched': 'bi-check-circle-fill', 'stretch': 'bi-arrow-up-right-circle-fill', 'unassigned': 'bi-dash-circle', 'unrated': 'bi-question-circle'}[alignment.state] }}"></i>
+              <span>{{ alignment.text }}</span>
+            </div>
+          </dd>
+
+          <dt>Estimate</dt>
+          <dd>{{ task.estimated_hours|hours }}</dd>
+
+          <dt>Due date</dt>
+          <dd class="d-flex align-items-center gap-2">
+            {% if task.due_date %}{{ task.due_date|fmt_date("%a %d %b %Y") }}{% endif %} {{ due_pill(task) }}
+          </dd>
+
+          <dt>Created</dt>
+          <dd class="small mb-0">
+            {{ task.created_at|fmt_date }}{% if task.created_by %} by {{ task.created_by.full_name }}{% endif %}
+            {% if task.document %}<br><span class="text-secondary-ink"><i class="bi bi-file-earmark-text me-1"></i>{{ task.document.original_filename }}</span>{% endif %}
+            {% if task.completed_at %}<br><span class="text-secondary-ink">Completed {{ task.completed_at|fmt_date }}</span>{% endif %}
+          </dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if ta.can_manage %}
+<div class="modal-footer">
+  <button type="button" class="btn btn-outline-danger btn-sm me-auto"
+          hx-delete="/tasks/{{ task.id }}" hx-swap="none"
+          hx-confirm="Delete “{{ task.title }}” and its comments? This cannot be undone.">
+    <i class="bi bi-trash me-1"></i>Delete
+  </button>
+  <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+  <button type="button" class="btn btn-primary btn-sm" hx-get="/tasks/{{ task.id }}/edit" hx-target="#task-modal-content">
+    <i class="bi bi-pencil me-1"></i>Edit task
+  </button>
+</div>
+{% endif %}
+{% endif %}
