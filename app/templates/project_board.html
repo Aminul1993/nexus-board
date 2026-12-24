@@ -3,7 +3,7 @@
 {% block content %}
 {% set d = project.days_to_deadline(today) %}
 <div class="page-header d-flex flex-wrap align-items-start gap-3 mb-3">
-  <div class="me-auto min-w-0">
+  <div class="flex-grow-1 min-w-0" style="flex-basis: 20rem">
     <nav aria-label="breadcrumb"><ol class="breadcrumb small mb-1"><li class="breadcrumb-item"><a href="/dashboard">Dashboard</a></li><li class="breadcrumb-item active" aria-current="page">Project</li></ol></nav>
     <h1 class="text-break">{{ project.name }}</h1>
     <div class="small text-secondary-ink d-flex flex-wrap gap-3 mt-1">
@@ -13,7 +13,7 @@
         ({% if d < 0 %}{{ -d }} days overdue{% elif d == 0 %}today{% else %}{{ d }} days left{% endif %})
       </span>
       {% endif %}
-      {% if project.description %}<span class="text-truncate" style="max-width: 48rem">{{ project.description }}</span>{% endif %}
+      {% if project.description %}<span class="text-truncate" style="flex: 1 1 16rem; max-width: 48rem">{{ project.description }}</span>{% endif %}
     </div>
   </div>
   {% if access.can_manage %}

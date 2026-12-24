@@ -10,7 +10,7 @@ from app.auth import ProjectAccess
 from app.models import ProjectMember, Role, SkillCategory, Task, TaskStatus, today
 from app.services.skills import apply_effective_ratings
 
-BOARD_FILTERS = {"all": "All Tasks", "mine": "My Tasks", "overdue": "Overdue Only"}
+BOARD_FILTERS = {"all": "All tasks", "mine": "My tasks", "overdue": "Overdue only"}
 
 
 @dataclass

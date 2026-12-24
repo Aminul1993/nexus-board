@@ -26,7 +26,7 @@
     <div class="collapse navbar-collapse" id="mainNav">
       {% set path = request.url.path %}
       <ul class="navbar-nav me-auto gap-1 ms-md-3">
-        <li class="nav-item"><a class="nav-link {% if path == '/dashboard' %}active{% endif %}" href="/dashboard"><i class="bi bi-grid-1x2 me-1"></i>Dashboard</a></li>
+        <li class="nav-item"><a class="nav-link {% if path == '/dashboard' or path.startswith('/projects/') %}active{% endif %}" href="/dashboard"><i class="bi bi-grid-1x2 me-1"></i>Dashboard</a></li>
         {% if current_user.role == Role.ADMIN %}
         <li class="nav-item"><a class="nav-link {% if path.startswith('/admin/people') %}active{% endif %}" href="/admin/people"><i class="bi bi-people me-1"></i>People</a></li>
         <li class="nav-item"><a class="nav-link {% if path.startswith('/settings') %}active{% endif %}" href="/settings"><i class="bi bi-sliders me-1"></i>Settings</a></li>

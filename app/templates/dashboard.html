@@ -31,7 +31,7 @@
     {% set tiles = [
       ("bi-kanban", "Projects", kpis.projects, "active"),
       ("bi-list-check", "Open tasks", kpis.open_tasks, (kpis.open_hours|hours) ~ " of estimated work"),
-      ("bi-exclamation-octagon", "Overdue", kpis.overdue, "need attention"),
+      ("bi-exclamation-octagon", "Overdue", kpis.overdue, "needs attention" if kpis.overdue == 1 else "need attention"),
       ("bi-people", "Workforce", kpis.workforce, "people across your projects"),
     ] %}
   {% endif %}
